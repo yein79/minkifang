@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영혼 성향 테스트</title>
+    <!-- Tailwind CSS를 사용하여 디자인을 간편하게 적용합니다 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 결과 화면을 이미지로 저장하기 위한 html2canvas 라이브러리를 추가합니다. -->
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <style>
+        /* 사용자 정의 폰트와 배경색을 설정합니다 */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e5e7eb; /* 은은한 회색 배경으로 변경 */
+        }
+        /* 앱 화면 전환 시 부드러운 효과를 위해 트랜지션 추가 */
+        .fade-out {
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        .fade-in {
+            opacity: 1;
+            transition: opacity 0.5s ease-in-out;
+        }
+        .app-container {
+            min-height: 100vh;
+        }
+        .spectrum-bar-outer {
+            height: 16px;
+            border-radius: 9999px;
+            background-color: #e5e7eb;
+            position: relative;
+        }
+        .spectrum-bar-marker {
+            width: 20px;
+            height: 20px;
+            border-radius: 9999px;
+            background-color: #fff;
+            border: 4px solid #4f46e5;
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            transition: left 0.5s ease-in-out;
+            z-index: 10;
+        }
+        .spectrum-bar-inner {
+            height: 100%;
+            border-radius: 9999px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            background-image: linear-gradient(to right, #6366f1, #a855f7);
+            z-index: 5;
+        }
+        .progress-bar-outer {
+            width: 100%;
+            height: 8px;
+            background-color: #e5e7eb;
+            border-radius: 9999px;
+        }
+        .progress-bar-inner {
+            height: 100%;
+            background-color: #4f46e5;
+            border-radius: 9999px;
+            transition: width 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-e5e7eb">
+    <div id="app" class="flex flex-col items-center justify-center p-4 app-container">
+        <!-- 앱의 모든 콘텐츠가 여기에 동적으로 로드됩니다. -->
+    </div>
+
+    <script>
+        // 이 앱의 모든 로직은 JavaScript로 구현됩니다.
+        // 실수를 줄이기 위해 모든 변수와 함수에 대한 상세한 주석을 추가했습니다.
+
+        // 테스트에 사용될 질문과 답변, 점수 데이터를 정의합니다.
+        const questions = [
+            // 항목 1: 계획성 vs 유연성 (Planning vs Flexibility)
+            {
+                question: "수련회 전날 짐을 싸려는 상황에서 당신은 어떻게 행동합니까?",
+                axis: 'planning',
+                answers: [
+                    { text: "늘 가던 수련회니까 대충 필요한 것만 챙긴다.", score: -1 },
+                    { text: "출발 직전에 생각나는 것들을 급하게 가방에 넣는다.", score: -1 },
+                    { text: "필요한 물건 리스트를 만들어 차분히 짐을 싼다.", score: 1 },
+                    { text: "며칠 전부터 수련회장의 내 모습을 상상하며 필요한 물건을 미리 싸둔다.", score: 1 }
+                ]
+            },
+            {
+                question: "새로운 프로젝트를 시작할 때, 당신은 어떤 접근법을 선호합니까?",
+                axis: 'planning',
+                answers: [
+                    { text: "일단 시작하고 문제에 부딪히면서 해결책을 찾는다.", score: -1 },
+                    { text: "큰 그림만 그리고 자유롭게 진행한다.", score: -1 },
+                    { text: "세부적인 계획을 세우고 그에 맞춰 진행한다.", score: 1 },
+                    { text: "철저한 계획표와 체크리스트를 만들어 완벽하게 따른다.", score: 1 }
+                ]
+            },
+            {
+                question: "갑작스럽게 약속이 취소되었을 때, 당신의 반응은?",
+                axis: 'planning',
+                answers: [
+                    { text: "계획이 틀어져서 짜증나고 허탈하다.", score: 1 },
+                    { text: "남은 시간을 어떻게 보낼지 계획을 다시 세운다.", score: 1 },
+                    { text: "오히려 좋아! 즉흥적으로 다른 것을 시도한다.", score: -1 },
+                    { text: "계획이 없어진 김에 그냥 아무것도 안 하고 쉰다.", score: -1 }
+                ]
+            },
+            {
+                question: "여행을 떠날 때, 당신의 계획은?",
+                axis: 'planning',
+                answers: [
+                    { text: "꼼꼼한 일정표와 예약 내역을 준비한다.", score: 1 },
+                    { text: "숙소만 정하고 나머지는 현지에서 결정한다.", score: -1 },
+                    { text: "가고 싶은 곳 몇 군데만 정하고 나머지는 자유롭게 다닌다.", score: -1 },
+                    { text: "모든 것을 미리 예약하고 동선을 짠다.", score: 1 }
+                ]
+            },
+            {
+                question: "정해진 규칙이나 절차에 대해 당신은 어떻게 생각하나요?",
+                axis: 'planning',
+                answers: [
+                    { text: "규칙은 효율을 위해 꼭 필요하다.", score: 1 },
+                    { text: "규칙은 때때로 유연하게 적용되어야 한다.", score: -1 },
+                    { text: "규칙은 가능한 한 지키는 것이 좋다.", score: 1 },
+                    { text: "새로운 방법이 있다면 규칙을 바꾸는 것도 좋다.", score: -1 }
+                ]
+            },
+            
+            // 항목 2: 관계성 vs 내면성 (Relational vs Internal)
+            {
+                question: "수련회에 가서 새로운 사람을 만났을 때, 당신은 어떤 편인가요?",
+                axis: 'relational',
+                answers: [
+                    { text: "혼자만의 시간을 가지며 조용히 보낸다.", score: -1 },
+                    { text: "다른 사람이 먼저 다가오기를 기다린다.", score: -1 },
+                    { text: "새로운 사람들과 자연스럽게 어울린다.", score: 1 },
+                    { text: "먼저 다가가 말을 걸고 적극적으로 교제한다.", score: 1 }
+                ]
+            },
+            {
+                question: "기도 제목을 나눌 때, 당신은 어떤가요?",
+                axis: 'relational',
+                answers: [
+                    { text: "개인적인 기도는 혼자서 하는 것이 편하다.", score: -1 },
+                    { text: "정해진 시간에만 함께 기도한다.", score: -1 },
+                    { text: "마음을 열고 다른 사람들과 나누는 것을 좋아한다.", score: 1 },
+                    { text: "어려움도 함께 나누고 서로를 위해 기도한다.", score: 1 }
+                ]
+            },
+            {
+                question: "힘든 일이 있을 때, 당신은 어떻게 극복하나요?",
+                axis: 'relational',
+                answers: [
+                    { text: "혼자 조용히 생각하며 해결책을 찾는다.", score: -1 },
+                    { text: "친구에게 연락해서 위로와 조언을 구한다.", score: 1 },
+                    { text: "하나님께 기도하며 내면의 힘을 찾는다.", score: -1 },
+                    { text: "공동체 사람들과 어려움을 함께 나눈다.", score: 1 }
+                ]
+            },
+            {
+                question: "친한 친구와 함께 시간을 보낼 때, 당신이 선호하는 활동은?",
+                axis: 'relational',
+                answers: [
+                    { text: "서로 다른 활동을 각자 조용히 한다.", score: -1 },
+                    { text: "둘이서 영화나 책에 대해 깊은 대화를 나눈다.", score: -1 },
+                    { text: "함께 새로운 사람들을 만나 즐거운 시간을 보낸다.", score: 1 },
+                    { text: "다양한 사람들과 어울리며 활동적인 시간을 보낸다.", score: 1 }
+                ]
+            },
+            {
+                question: "교회 소그룹 모임에서 당신의 역할은?",
+                axis: 'relational',
+                answers: [
+                    { text: "주로 듣는 편이며, 필요한 말만 한다.", score: -1 },
+                    { text: "다른 사람들의 의견을 경청하고 공감한다.", score: 1 },
+                    { text: "활발하게 의견을 제시하고 분위기를 주도한다.", score: 1 },
+                    { text: "다양한 사람들에게 말을 걸고 관계를 돈독히 한다.", score: 1 }
+                ]
+            },
+            
+            // 항목 3: 실천성 vs 묵상성 (Action-Oriented vs Contemplative)
+            {
+                question: "수련회에서 진행되는 기도회 시간, 당신의 마음가짐은 어떠한가요?",
+                axis: 'action',
+                answers: [
+                    { text: "기도회에 참여하지만, 마음이 쉽게 분산된다.", score: -1 },
+                    { text: "남들의 분위기에 맞춰 기도에 참여한다.", score: -1 },
+                    { text: "조용히 내면의 목소리에 귀 기울이며 묵상한다.", score: 1 },
+                    { text: "열정적으로 찬양하고 큰 소리로 기도한다.", score: 1 }
+                ]
+            },
+            {
+                question: "당신에게 봉사란 어떤 의미인가요?",
+                axis: 'action',
+                answers: [
+                    { text: "마음만 있어도 충분하다.", score: -1 },
+                    { text: "나에게 맞는 봉사처를 기다린다.", score: -1 },
+                    { text: "어려운 이웃을 돕는 구체적인 행동이다.", score: 1 },
+                    { text: "하나님의 사랑을 실천하는 중요한 방법이다.", score: 1 }
+                ]
+            },
+            {
+                question: "영적인 성장을 위해 당신이 가장 중요하게 생각하는 것은?",
+                axis: 'action',
+                answers: [
+                    { text: "성경을 읽고 묵상하는 시간.", score: 1 },
+                    { text: "기도와 말씀으로 내면을 채우는 것.", score: 1 },
+                    { text: "말씀을 삶 속에서 실천하는 것.", score: -1 },
+                    { text: "주변 사람들에게 사랑을 나누는 행동.", score: -1 }
+                ]
+            },
+            {
+                question: "교회 예배 시간에 당신이 가장 집중하는 부분은?",
+                axis: 'action',
+                answers: [
+                    { text: "목사님의 설교 말씀.", score: 1 },
+                    { text: "찬양과 기도.", score: -1 },
+                    { text: "봉헌과 축도.", score: -1 },
+                    { text: "말씀을 듣고 삶에 적용할 방법을 생각한다.", score: 1 }
+                ]
+            },
+            {
+                question: "신앙 서적을 읽는 목적은?",
+                axis: 'action',
+                answers: [
+                    { text: "새로운 지식과 영적인 깨달음을 얻기 위해.", score: 1 },
+                    { text: "마음을 편안하게 하고 안정감을 얻기 위해.", score: 1 },
+                    { text: "읽은 내용을 삶에 적용할 방법을 찾기 위해.", score: -1 },
+                    { text: "더 나은 신앙인이 되기 위한 실천 과제를 찾기 위해.", score: -1 }
+                ]
+            },
+
+            // 항목 4: 전통성 vs 진취성 (Traditional vs Pioneering)
+            {
+                question: "수련회 식사 메뉴가 마음에 들지 않을 때, 당신의 반응은?",
+                axis: 'traditional',
+                answers: [
+                    { text: "불만을 느끼지만 티 내지 않고 억지로 먹는다.", score: 1 },
+                    { text: "조용히 조금만 먹고 남긴다.", score: 1 },
+                    { text: "다른 사람들과 농담하며 긍정적으로 상황을 넘긴다.", score: -1 },
+                    { text: "새로운 메뉴를 제안하거나 밖에서 먹자고 한다.", score: -1 }
+                ]
+            },
+            {
+                question: "교회 예배 형식에 대해 당신은 어떤 생각을 가지고 있나요?",
+                axis: 'traditional',
+                answers: [
+                    { text: "오랜 전통을 이어가는 형식이 중요하다.", score: 1 },
+                    { text: "현대적인 찬양과 자유로운 분위기가 좋다.", score: -1 },
+                    { text: "형식보다는 마음이 중요하다.", score: -1 },
+                    { text: "늘 해오던 대로의 예배가 가장 편안하다.", score: 1 }
+                ]
+            },
+            {
+                question: "교회 봉사나 모임에서 새로운 변화를 시도하려 할 때, 당신은?",
+                axis: 'traditional',
+                answers: [
+                    { text: "기존 방식을 존중하며 조심스럽게 접근한다.", score: 1 },
+                    { text: "새로운 아이디어가 있다면 즉시 실행에 옮긴다.", score: -1 },
+                    { text: "모두가 동의하면 변화를 시도한다.", score: -1 },
+                    { text: "변화보다는 안정적인 기존 방식을 선호한다.", score: 1 }
+                ]
+            },
+            {
+                question: "새로운 교회의 찬양팀에 지원한다고 가정해 봅시다. 당신의 관심사는?",
+                axis: 'traditional',
+                answers: [
+                    { text: "기존 찬양팀의 전통적인 레퍼토리를 배운다.", score: 1 },
+                    { text: "새로운 곡이나 현대적인 편곡을 시도하고 싶다.", score: -1 },
+                    { text: "팀원들과의 조화로운 관계를 중요시한다.", score: -1 },
+                    { text: "음악적인 완성도를 높이는 데 집중한다.", score: 1 }
+                ]
+            },
+            {
+                question: "신앙 교육에 있어 가장 중요하다고 생각하는 것은?",
+                axis: 'traditional',
+                answers: [
+                    { text: "성경의 역사적 사실과 교리를 정확히 배우는 것.", score: 1 },
+                    { text: "현대 사회에 맞는 새로운 해석과 적용을 찾는 것.", score: -1 },
+                    { text: "개인의 경험과 감정을 중요시하는 것.", score: -1 },
+                    { text: "교회의 전통과 질서를 따르는 것.", score: 1 }
+                ]
+            }
+        ];
+
+        let currentQuestionIndex = 0; // 현재 질문의 인덱스를 추적하는 변수
+        // 4개 항목별 점수를 저장하는 객체
+        let axisScores = {
+            planning: 0,
+            relational: 0,
+            action: 0,
+            traditional: 0
+        };
+        const app = document.getElementById('app'); // 앱의 컨테이너 요소를 가져옴
+
+        // 결과 유형을 정의하는 객체
+        const results = {
+            'planning-relational-action-traditional': { 
+                title: '조화로운 전통주의자', description: '체계적인 계획을 세우고 사람들과의 관계를 중요시하며, 전통적인 신앙 방식을 통해 실천을 추구하는 유형입니다.', image: '🤝📝',
+                compatibleType: '역동적인 개척자 (PRPJ)', compatibleDescription: '계획성과 관계성을 공유하지만, 당신의 전통성을 보완하는 개척 정신이 있어 함께 발전적인 신앙생활을 할 수 있습니다.',
+                incompatibleType: '몽상하는 자유인 (FICP)', incompatibleDescription: '유연하고 내면 중심적인 성향이 당신의 계획적이고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 즉흥성을 존중하고, 자신의 계획을 유연하게 조정하려는 노력이 필요합니다.',
+                strengths: ['체계적인 신앙생활', '안정적인 공동체 관계', '맡은 일에 대한 책임감'],
+                weaknesses: ['갑작스러운 변화에 대한 저항', '새로운 시도를 두려워하는 경향'],
+                growth: '새로운 시도와 도전을 두려워하지 않는 용기를 길러보세요. 안정된 틀 안에서도 작은 변화를 시도하며 신앙의 지평을 넓힐 수 있습니다.',
+                advice: ['정기적으로 새로운 신앙 서적을 읽고 토론하는 모임에 참여해보세요.', '자신만의 계획을 세우는 것뿐만 아니라, 공동체의 새로운 아이디어에 귀 기울여보세요.', '기도 시간을 통해 하나님의 계획하심에 자신의 계획을 맡기는 훈련을 해보세요.']
+            },
+            'planning-relational-action-pioneering': { 
+                title: '역동적인 개척자', description: '계획성과 관계성을 바탕으로 새로운 것을 시도하고, 행동으로 믿음을 증명하려는 유형입니다.', image: '🚀🤝',
+                compatibleType: '지혜로운 혁신가 (PRCJ)', compatibleDescription: '계획성과 관계성을 공유하지만, 당신의 행동을 보완하는 깊은 묵상 성향이 있어 균형 잡힌 신앙생활을 할 수 있습니다.',
+                incompatibleType: '고요한 봉사자 (FIAT)', incompatibleDescription: '당신의 진취적인 성향이 상대방의 전통적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 함께 나아가는 속도를 조절하는 지혜가 필요합니다.',
+                strengths: ['강력한 추진력', '새로운 사역에 대한 도전 정신', '다양한 사람을 이끄는 리더십'],
+                weaknesses: ['계획에 집착하여 유연성을 잃을 수 있음', '결과에 대한 압박감에 쉽게 지침'],
+                growth: '묵상과 내면의 깊이를 더하여, 행동에 앞서 하나님의 뜻을 구하는 훈련이 필요합니다. 새로운 시작만큼이나 인내하고 기다리는 지혜를 배워보세요.',
+                advice: ['매일 5분씩 조용히 말씀을 묵상하는 시간을 가져보세요.', '다른 사람의 의견을 경청하는 연습을 통해 리더십을 보완하세요.', '성공과 실패에 연연하지 않고, 과정 속에서 하나님과 동행하는 것에 집중해보세요.']
+            },
+            'planning-relational-contemplative-traditional': { 
+                title: '사색하는 조율자', description: '계획적이고 관계를 중시하며, 깊은 묵상과 전통 속에서 영적 성장을 찾는 유형입니다.', image: '🧘‍♂️🤝',
+                compatibleType: '견고한 실천가 (PIAT)', compatibleDescription: '계획성과 전통성을 공유하며, 당신의 묵상적인 성향을 보완하는 실천적인 성향이 있어 서로에게 배울 점이 많습니다.',
+                incompatibleType: '자발적인 개척자 (FIAP)', incompatibleDescription: '상대방의 즉흥적인 개척 정신이 당신의 계획적이고 안정적인 성향과 충돌할 수 있습니다. 상대방의 새로운 시도를 긍정적으로 바라보고, 자신의 영역을 확장하려는 열린 마음이 필요합니다.',
+                strengths: ['뛰어난 공감 능력', '신중한 의사 결정', '안정적인 공동체 분위기 형성'],
+                weaknesses: ['갈등 회피 경향', '결단력 부족으로 기회를 놓칠 수 있음'],
+                growth: '당신의 깊은 묵상을 행동으로 옮기는 용기를 길러보세요. 안정된 관계 속에서 때로는 주도적으로 의견을 제시하는 연습이 필요합니다.',
+                advice: ['공동체 내에서 당신의 깊은 묵상을 나누는 기회를 만들어보세요.', '결단이 필요한 순간, 기도 후 한 가지라도 실천해보는 훈련을 해보세요.', '타인의 감정을 존중하되, 때로는 불편하더라도 자신의 생각을 솔직하게 표현해보세요.']
+            },
+            'planning-relational-contemplative-pioneering': { 
+                title: '지혜로운 혁신가', description: '체계적인 사고와 관계를 통해 새로운 통찰을 얻고, 묵상을 통해 미래를 설계하는 유형입니다.', image: '🧠💡',
+                compatibleType: '따뜻한 감성주의자 (FRCT)', compatibleDescription: '관계성과 묵상 성향을 공유하며, 당신의 계획적인 성향을 보완하는 유연성이 있어 서로에게 영감을 줄 수 있습니다.',
+                incompatibleType: '단호한 선구자 (PIAJ)', incompatibleDescription: '계획성과 진취성을 공유하지만, 당신의 관계 지향적 성향과 달리 내면 중심적이어서 소통에 어려움을 겪을 수 있습니다. 꾸준한 대화와 상대방의 내면을 이해하려는 노력이 필요합니다.',
+                strengths: ['미래를 보는 통찰력', '문제 해결 능력', '창의적인 아이디어 제시'],
+                weaknesses: ['이상과 현실의 괴리로 인한 좌절감', '성급하게 결과를 기대하는 경향'],
+                growth: '당신의 아이디어를 현실로 만들기 위한 인내와 실천력을 기르세요. 혼자만의 고민을 넘어 공동체와 함께 나누며 구체화하는 연습이 필요합니다.',
+                advice: ['새로운 아이디어가 떠오르면 즉시 기록하고, 구체적인 실행 계획을 세워보세요.', '공동체 리더와 함께 당신의 비전을 나누고, 현실적인 조언을 구해보세요.', '실패를 두려워하지 않고, 작은 성공부터 차근차근 경험하는 것에 집중해보세요.']
+            },
+            'planning-internal-action-traditional': { 
+                title: '견고한 실천가', description: '혼자만의 시간을 통해 계획을 세우고, 전통적인 가치를 행동으로 옮기는 데 집중하는 유형입니다.', image: '🏰🛠️',
+                compatibleType: '사색하는 조율자 (PRCT)', compatibleDescription: '계획성과 전통성을 공유하며, 당신의 내면적 성향을 보완하는 관계 지향적 성향이 있어 공동체 안에서 함께 성장할 수 있습니다.',
+                incompatibleType: '자유로운 사색가 (FRCP)', incompatibleDescription: '유연하고 관계 중심적인 성향이 당신의 견고하고 내면적인 성향과 충돌할 수 있습니다. 상대방의 감정을 이해하려 노력하고, 관계 속에서 안정을 찾으려는 시도가 필요합니다.',
+                strengths: ['꾸준한 헌신', '맡겨진 일에 대한 책임감', '자립적인 신앙생활'],
+                weaknesses: ['타인과의 소통 부족', '감정을 표현하는 것에 서툼'],
+                growth: '당신의 견고한 신앙을 타인과 나누고, 공동체 안에서 더 큰 사랑을 경험하는 것이 중요합니다. 관계 속에서 하나님을 경험하는 기쁨을 느껴보세요.',
+                advice: ['기도 제목을 소그룹원에게 먼저 나누는 연습을 해보세요.', '봉사 활동을 할 때 다른 사람들과 함께하며 협력하는 즐거움을 경험해보세요.', '자신의 감정을 솔직하게 표현하는 연습을 통해 깊은 관계를 맺어보세요.']
+            },
+            'planning-internal-action-pioneering': { 
+                title: '단호한 선구자', description: '계획적이고 내면이 강하며, 개인의 힘으로 새로운 길을 개척하는 데 탁월한 유형입니다.', image: '🧭💪',
+                compatibleType: '몽상하는 자유인 (FICJ)', compatibleDescription: '내면적 성향과 진취성을 공유하며, 당신의 계획적 성향을 보완하는 유연성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
+                incompatibleType: '조화로운 전통주의자 (PRAT)', incompatibleDescription: '당신의 진취적인 성향이 상대방의 전통적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 새로운 것을 시도할 때 공동체의 동의를 구하는 노력이 필요합니다.',
+                strengths: ['탁월한 리더십', '어려움을 극복하는 강한 의지', '새로운 길을 개척하는 용기'],
+                weaknesses: ['독단적인 의사결정', '타인의 감정에 무감각한 경향'],
+                growth: '혼자 힘으로 모든 것을 해결하려 하기보다, 공동체와 함께하는 것을 배워야 합니다. 당신의 강한 리더십이 사랑과 섬김으로 빛을 발할 수 있습니다.',
+                advice: ['중요한 결정을 내릴 때, 혼자만의 기도 시간을 넘어 공동체의 지혜를 구해보세요.', '다른 사람의 감정을 이해하기 위해 소그룹 리더와 상담하거나, 상대방의 입장에서 생각하는 연습을 해보세요.', '당신의 비전을 공동체와 공유하고, 함께하는 즐거움을 경험해보세요.']
+            },
+            'planning-internal-contemplative-traditional': { 
+                title: '내면의 성찰가', description: '계획적인 사고와 깊은 내면 세계를 통해, 전통적인 신앙의 의미를 탐구하는 유형입니다.', image: '�🧐',
+                compatibleType: '고요한 봉사자 (FIAT)', compatibleDescription: '내면성과 전통성을 공유하며, 당신의 묵상적인 성향을 보완하는 실천적인 성향이 있어 함께 섬김의 기쁨을 누릴 수 있습니다.',
+                incompatibleType: '열정적인 혁신가 (FRAP)', incompatibleDescription: '상대방의 관계 중심적인 혁신 성향이 당신의 내면적 성찰 성향과 충돌할 수 있습니다. 상대방의 열정을 이해하고, 공동체 활동에 적극적으로 참여하려는 노력이 필요합니다.',
+                strengths: ['깊이 있는 영성', '말씀을 묵상하는 탁월한 능력', '자신을 돌아보는 성찰적인 태도'],
+                weaknesses: ['혼자만의 세계에 갇히는 경향', '타인과의 소통에 어려움을 느낌'],
+                growth: '당신의 깊은 영성이 공동체 안에서 빛을 발할 수 있도록, 내면의 세계를 타인과 나누는 연습이 필요합니다. 당신의 지혜가 공동체에 큰 울림을 줄 것입니다.',
+                advice: ['정기적으로 소그룹 모임에 참여하여 당신의 묵상과 깨달음을 나눠보세요.', '공동체에 필요한 봉사 활동에 작게라도 참여하여, 실천하는 신앙을 경험해보세요.', '타인의 어려움에 귀 기울이고, 그들의 감정에 공감하는 연습을 해보세요.']
+            },
+            'planning-internal-contemplative-pioneering': { 
+                title: '사색하는 탐험가', description: '내면의 깊은 묵상을 통해 새로운 아이디어를 얻고, 그것을 체계적으로 실현하려는 유형입니다.', image: '🗺️💡',
+                compatibleType: '친화적인 행동파 (FRAT)', compatibleDescription: '당신의 내면적 성향을 보완하는 관계 지향적 성향과, 묵상적 성향을 보완하는 실천적 성향이 있어 서로에게 긍정적인 영향을 줄 수 있습니다.',
+                incompatibleType: '따뜻한 감성주의자 (FRCT)', incompatibleDescription: '상대방의 유연하고 감성적인 성향이 당신의 계획적이고 논리적인 성향과 충돌할 수 있습니다. 상대방의 감정을 이해하고, 자신의 생각을 논리보다 공감으로 전달하려는 노력이 필요합니다.',
+                strengths: ['창의적인 아이디어', '깊이 있는 통찰력', '미래를 설계하는 능력'],
+                weaknesses: ['실행력 부족', '이상적인 생각에만 머무르는 경향'],
+                growth: '당신의 위대한 아이디어를 현실로 만들기 위해, 작은 것부터 실천하는 용기가 필요합니다. 공동체와 함께하는 협력을 통해 더 큰 비전을 만들어갈 수 있습니다.',
+                advice: ['떠오르는 아이디어를 구체적인 행동 계획으로 정리하는 연습을 해보세요.', '공동체 내에서 당신의 아이디어를 나눌 수 있는 파트너를 찾아보세요.', '실천이 어려운 봉사보다, 당신의 아이디어를 구체화하는 프로젝트에 참여해보세요.']
+            },
+            
+            'flexibility-relational-action-traditional': { 
+                title: '친화적인 행동파', description: '유연하고 사람들과의 관계를 중요시하며, 전통적인 틀 안에서 활발하게 봉사하는 유형입니다.', image: '🕊️🤝',
+                compatibleType: '사색하는 탐험가 (PIAT)', compatibleDescription: '유연성과 관계성을 공유하며, 당신의 행동을 보완하는 깊은 묵상 성향이 있어 서로에게 영감을 줄 수 있습니다.',
+                incompatibleType: '내면의 성찰가 (PICT)', incompatibleDescription: '계획적이고 내면 중심적인 성향이 당신의 유연하고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 조용한 시간을 존중하고, 자신의 감정 표현을 절제하는 노력이 필요합니다.',
+                strengths: ['뛰어난 친화력', '활발한 봉사', '공동체 분위기를 밝게 만드는 능력'],
+                weaknesses: ['자신의 감정을 숨기는 경향', '깊이 있는 묵상에 어려움을 느낌'],
+                growth: '당신의 활발한 활동만큼이나 깊은 내면의 성장이 필요합니다. 관계 속에서 얻는 기쁨을 넘어, 하나님과의 깊은 교제를 통해 영적 뿌리를 튼튼하게 만들어야 합니다.',
+                advice: ['매일 짧게라도 혼자만의 시간을 가지며 하나님께 집중해보세요.', '단순한 봉사를 넘어, 봉사의 의미와 목적에 대해 깊이 묵상하는 시간을 가져보세요.', '관계 속에서 솔직한 감정을 나누는 연습을 통해 더 깊은 관계를 맺어보세요.']
+            },
+            'flexibility-relational-action-pioneering': { 
+                title: '열정적인 혁신가', description: '유연한 태도와 뛰어난 관계성을 바탕으로, 새로운 변화를 주도하고 행동으로 보여주는 유형입니다.', image: '🔥🌱',
+                compatibleType: '지혜로운 혁신가 (PRCJ)', compatibleDescription: '관계성과 진취성을 공유하며, 당신의 행동을 보완하는 묵상적인 성향이 있어 공동체 안에서 균형을 이룰 수 있습니다.',
+                incompatibleType: '내면의 성찰가 (PICT)', incompatibleDescription: '상대방의 계획적이고 내면 중심적인 성향이 당신의 즉흥적이고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 방식을 존중하고, 공동체 안에서 함께 성장할 수 있는 방법을 찾는 노력이 필요합니다.',
+                strengths: ['변화를 두려워하지 않는 용기', '뛰어난 실행력', '새로운 공동체 문화를 만드는 능력'],
+                weaknesses: ['계획성 부족으로 인한 비효율성', '쉽게 싫증을 느끼는 경향'],
+                growth: '당신의 열정을 지속적인 동력으로 바꾸기 위해, 계획성과 인내심을 길러야 합니다. 새로운 시작만큼이나, 꾸준히 지켜나가는 것이 중요합니다.',
+                advice: ['새로운 프로젝트를 시작하기 전에, 구체적인 목표와 계획을 세우는 연습을 해보세요.', '혼자보다는 공동체와 함께하며, 함께 성장하는 즐거움을 경험해보세요.', '실패를 두려워하지 않고, 실패 속에서 배우려는 태도를 길러보세요.']
+            },
+            'flexibility-relational-contemplative-traditional': { 
+                title: '따뜻한 감성주의자', description: '유연하고 관계 중심적이며, 묵상과 전통 속에서 마음의 평화를 찾는 유형입니다.', image: '💖🕯️',
+                compatibleType: '지혜로운 혁신가 (PRCJ)', compatibleDescription: '관계성과 묵상 성향을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
+                incompatibleType: '견고한 실천가 (PIAT)', incompatibleDescription: '계획적이고 내면 중심적인 성향이 당신의 유연하고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 방식을 존중하고, 자신의 생각을 논리보다 공감으로 전달하려는 노력이 필요합니다.',
+                strengths: ['뛰어난 공감 능력', '섬세한 감성', '따뜻한 공동체 분위기 형성'],
+                weaknesses: ['갈등 회피 경향', '결단력 부족'],
+                growth: '당신의 감성을 바탕으로 한 묵상이, 때로는 결단과 실천으로 이어질 수 있도록 용기를 가져야 합니다. 공동체 안에서 당신의 따뜻함이 더 큰 힘을 발휘할 것입니다.',
+                advice: ['갈등이 생겼을 때, 감정적으로 회피하기보다 대화를 통해 해결하려는 노력을 해보세요.', '결단이 필요한 순간, 기도 후 한 가지라도 실천해보는 훈련을 해보세요.', '당신의 따뜻한 감성을 공동체 봉사에 활용하여 더 큰 기쁨을 경험해보세요.']
+            },
+            'flexibility-relational-contemplative-pioneering': { 
+                title: '자유로운 사색가', description: '자유로운 사고와 관계를 통해 새로운 것을 탐색하고, 깊은 묵상으로 영감을 얻는 유형입니다.', image: '🌌🎨',
+                compatibleType: '단호한 선구자 (PIAJ)', compatibleDescription: '내면성과 진취성을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
+                incompatibleType: '견고한 실천가 (PIAT)', incompatibleDescription: '계획적이고 내면 중심적인 성향이 당신의 유연하고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 새로운 것을 시도할 때 공동체의 동의를 구하는 노력이 필요합니다.',
+                strengths: ['창의적인 통찰', '탁월한 영감', '다양한 사람과 교제하는 능력'],
+                weaknesses: ['비현실적인 생각에만 머무르는 경향', '실행력 부족'],
+                growth: '당신의 영감을 현실로 만들기 위해, 구체적인 계획과 꾸준한 실천이 필요합니다. 공동체와 함께하는 협력을 통해 더 큰 비전을 만들어갈 수 있습니다.',
+                advice: ['떠오르는 아이디어를 구체적인 행동 계획으로 정리하는 연습을 해보세요.', '공동체 내에서 당신의 아이디어를 나눌 수 있는 파트너를 찾아보세요.', '비현실적인 생각에만 머무르기보다, 작은 성공부터 차근차근 경험하는 것에 집중해보세요.']
+            },
+            'flexibility-internal-action-traditional': { 
+                title: '고요한 봉사자', description: '유연하고 내면이 깊으며, 전통적인 방식을 조용히 실천하는 봉사에 집중하는 유형입니다.', image: '🌿🙏',
+                compatibleType: '내면의 성찰가 (PICT)', compatibleDescription: '내면성과 전통성을 공유하며, 당신의 실천적 성향을 보완하는 묵상 성향이 있어 함께 섬김의 기쁨을 누릴 수 있습니다.',
+                incompatibleType: '역동적인 개척자 (PRAP)', incompatibleDescription: '상대방의 진취적인 성향이 당신의 전통적인 성향과 충돌할 수 있습니다. 상대방의 열정을 이해하고, 자신의 생각을 논리보다 공감으로 전달하려는 노력이 필요합니다.',
+                strengths: ['겸손한 섬김', '고요한 헌신', '지속적인 봉사'],
+                weaknesses: ['자신을 드러내지 않는 경향', '공동체 소통 부족'],
+                growth: '당신의 고요한 섬김이 공동체에 더 큰 울림을 줄 수 있도록, 때로는 당신의 생각과 감정을 나누는 용기가 필요합니다. 당신의 존재가 공동체에 얼마나 소중한지 스스로 알아야 합니다.',
+                advice: ['봉사 활동을 할 때 다른 사람들과 함께하며 협력하는 즐거움을 경험해보세요.', '자신의 감정을 솔직하게 표현하는 연습을 통해 더 깊은 관계를 맺어보세요.', '혼자만의 시간을 넘어, 공동체와 함께하는 예배와 기도 시간을 가져보세요.']
+            },
+            'flexibility-internal-action-pioneering': { 
+                title: '자발적인 개척자', description: '유연하고 내면적인 성향을 바탕으로, 스스로에게 동기를 부여하여 새로운 길을 만들어가는 유형입니다.', image: '🧗‍♂️🌟',
+                compatibleType: '사색하는 조율자 (PRCT)', compatibleDescription: '유연성과 진취성을 공유하며, 당신의 내면적 성향을 보완하는 관계 지향적 성향이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
+                incompatibleType: '사색하는 탐험가 (PIAT)', incompatibleDescription: '상대방의 계획적이고 내면 중심적인 성향이 당신의 즉흥적이고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 새로운 것을 시도할 때 공동체의 동의를 구하는 노력이 필요합니다.',
+                strengths: ['도전 정신', '자율적인 신앙생활', '어려움을 극복하는 강한 의지'],
+                weaknesses: ['독단적인 의사결정', '공동체와 조화롭지 못함'],
+                growth: '당신의 강한 의지가 공동체와 함께할 때 더 큰 빛을 발할 수 있습니다. 혼자만의 신앙생활을 넘어, 함께하는 즐거움을 경험해야 합니다.',
+                advice: ['새로운 것을 시도하기 전에, 공동체 리더와 상담해보세요.', '다른 사람의 의견을 경청하는 연습을 통해 리더십을 보완하세요.', '공동체와 함께하는 봉사 활동에 참여하며, 함께 성장하는 즐거움을 경험해보세요.']
+            },
+            'flexibility-internal-contemplative-traditional': { 
+                title: '은둔하는 현자', description: '유연한 사고와 깊은 내면 세계를 통해, 전통적인 진리를 조용히 성찰하는 유형입니다.', image: '🦉📖',
+                compatibleType: '내면의 성찰가 (PICT)', compatibleDescription: '내면성과 전통성을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 깊이 있는 성장을 이룰 수 있습니다.',
+                incompatibleType: '열정적인 혁신가 (FRAP)', incompatibleDescription: '상대방의 진취적인 성향이 당신의 전통적인 성향과 충돌할 수 있습니다. 상대방의 열정을 이해하고, 공동체 안에서 함께 성장할 수 있는 방법을 찾는 노력이 필요합니다.',
+                strengths: ['깊은 영적 통찰', '꾸준한 묵상', '자신을 돌아보는 성찰적인 태도'],
+                weaknesses: ['현실 감각 부족', '타인과의 소통에 어려움을 느낌'],
+                growth: '당신의 깊은 묵상이 현실적인 삶으로 이어질 수 있도록, 실제적인 봉사와 공동체 활동에 참여하는 용기가 필요합니다. 당신의 지혜가 공동체에 큰 울림을 줄 것입니다.',
+                advice: ['정기적으로 소그룹 모임에 참여하여 당신의 묵상과 깨달음을 나눠보세요.', '공동체에 필요한 봉사 활동에 작게라도 참여하여, 실천하는 신앙을 경험해보세요.', '타인의 어려움에 귀 기울이고, 그들의 감정에 공감하는 연습을 해보세요.']
+            },
+            'flexibility-internal-contemplative-pioneering': { 
+                title: '몽상하는 자유인', description: '유연하고 내면 중심적이며, 묵상과 상상을 통해 새로운 가능성을 끊임없이 탐색하는 유형입니다.', image: '💭🎈',
+                compatibleType: '단호한 선구자 (PIAJ)', compatibleDescription: '내면성과 진취성을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
+                incompatibleType: '조화로운 전통주의자 (PRAT)', incompatibleDescription: '상대방의 계획적이고 관계 지향적인 성향이 당신의 즉흥적이고 내면 중심적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 공동체 활동에 적극적으로 참여하려는 노력이 필요합니다.',
+                strengths: ['무한한 상상력', '창의적인 아이디어', '새로운 가능성을 탐색하는 능력'],
+                weaknesses: ['실행력 부족', '비현실적인 생각에만 머무르는 경향'],
+                growth: '당신의 상상력을 현실로 만들기 위해, 구체적인 계획과 꾸준한 실천이 필요합니다. 공동체와 함께하는 협력을 통해 더 큰 비전을 만들어갈 수 있습니다.',
+                advice: ['떠오르는 아이디어를 구체적인 행동 계획으로 정리하는 연습을 해보세요.', '공동체 내에서 당신의 아이디어를 나눌 수 있는 파트너를 찾아보세요.', '비현실적인 생각에만 머무르기보다, 작은 성공부터 차근차근 경험하는 것에 집중해보세요.']
+            },
+        };
+        
+        // 항목별 이니셜을 정의합니다. (Pioneering은 P와 중복되므로 J로 표기)
+        const axisInitials = {
+            planning: 'P',
+            flexibility: 'F',
+            relational: 'R',
+            internal: 'I',
+            action: 'A',
+            contemplative: 'C',
+            traditional: 'T',
+            pioneering: 'J'
+        };
+
+        // 시작 화면을 렌더링하는 함수입니다.
+        function renderStartScreen() {
+            app.innerHTML = `
+                <div class="bg-white p-8 rounded-2xl shadow-xl max-w-sm w-full text-center fade-in">
+                    <!-- 앱의 정체성을 나타내는 아이콘과 제목 -->
+                    <div class="text-6xl mb-4">🙏</div>
+                    <h1 class="text-4xl font-extrabold text-gray-900 mb-4">영혼 성향 테스트</h1>
+                    <!-- 앱에 대한 설명 문구 -->
+                    <p class="text-gray-600 mb-8 leading-relaxed">
+                        안녕하세요! 당신의 신앙 여정은 어떤 모습인가요? <br>
+                        이 테스트는 **4개의 핵심 항목**과 그에 따른 **2개의 분류**를 통해 당신의 신앙 유형을 탐색하도록 돕는 검사입니다.
+                        질문에 솔직하게 답하고, 당신 안에 숨겨진 영혼의 성향을 발견해 보세요.
+                    </p>
+                    <button id="startButton" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition duration-300 transform hover:scale-105">
+                        테스트 시작하기
+                    </button>
+                </div>
+            `;
+            document.getElementById('startButton').addEventListener('click', startTest);
+        }
+
+        // 테스트를 시작하고 첫 번째 질문 화면을 렌더링하는 함수입니다.
+        function startTest() {
+            currentQuestionIndex = 0;
+            axisScores = { planning: 0, relational: 0, action: 0, traditional: 0 };
+            renderQuestion();
+        }
+
+        // 질문 화면을 렌더링하는 함수입니다.
+        function renderQuestion() {
+            if (currentQuestionIndex >= questions.length) {
+                renderResultScreen();
+                return;
+            }
+
+            const currentQuestion = questions[currentQuestionIndex];
+            const progressPercentage = ((currentQuestionIndex + 1) / questions.length) * 100;
+            
+            app.innerHTML = `
+                <div class="bg-white p-8 rounded-2xl shadow-xl max-w-sm w-full text-center fade-in">
+                    <!-- 진행 상태 표시줄 -->
+                    <div class="mb-6">
+                        <p class="text-gray-500 text-sm mb-2">${currentQuestionIndex + 1} / ${questions.length}</p>
+                        <div class="progress-bar-outer">
+                            <div class="progress-bar-inner" style="width: ${progressPercentage}%;"></div>
+                        </div>
+                    </div>
+
+                    <h2 class="text-2xl font-bold text-gray-900 mb-6">${currentQuestion.question}</h2>
+                    
+                    <div class="space-y-4">
+                        ${currentQuestion.answers.map((answer) => `
+                            <button class="answerButton w-full text-left bg-gray-100 hover:bg-indigo-100 text-gray-800 py-3 px-4 rounded-xl transition duration-300 transform hover:-translate-y-1 hover:shadow-md"
+                                    data-axis="${currentQuestion.axis}"
+                                    data-score="${answer.score}">
+                                ${answer.text}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            document.querySelectorAll('.answerButton').forEach(button => {
+                button.addEventListener('click', handleAnswerClick);
+            });
+        }
+
+        // 답변 버튼 클릭을 처리하는 함수입니다.
+        function handleAnswerClick(event) {
+            const selectedAxis = event.target.dataset.axis;
+            const selectedScore = parseInt(event.target.dataset.score);
+            
+            axisScores[selectedAxis] += selectedScore;
+
+            app.querySelector('div').classList.add('fade-out');
+            
+            setTimeout(() => {
+                currentQuestionIndex++;
+                renderQuestion();
+            }, 500);
+        }
+
+        // 결과 화면을 렌더링하는 함수입니다.
+        function renderResultScreen() {
+            const planningType = axisScores.planning >= 0 ? 'planning' : 'flexibility';
+            const relationalType = axisScores.relational >= 0 ? 'relational' : 'internal';
+            const actionType = axisScores.action >= 0 ? 'action' : 'contemplative';
+            const traditionalType = axisScores.traditional >= 0 ? 'traditional' : 'pioneering';
+
+            const resultKey = `${planningType}-${relationalType}-${actionType}-${traditionalType}`;
+            const resultData = results[resultKey];
+
+            // 이니셜을 만듭니다.
+            const initialism = axisInitials[planningType] + axisInitials[relationalType] + axisInitials[actionType] + axisInitials[traditionalType];
+
+            // 각 스펙트럼의 위치를 계산합니다. 점수는 -5에서 5까지이므로, 0에서 10으로 변환 후 퍼센트로 계산합니다.
+            const planningPos = (axisScores.planning + 5) / 10 * 100;
+            const relationalPos = (axisScores.relational + 5) / 10 * 100;
+            const actionPos = (axisScores.action + 5) / 10 * 100;
+            const traditionalPos = (axisScores.traditional + 5) / 10 * 100;
+
+            app.innerHTML = `
+                <div id="result-card" class="bg-white p-8 rounded-2xl shadow-xl max-w-sm w-full text-center fade-in">
+                    <h2 class="text-2xl font-bold text-gray-900 mb-4">테스트 결과</h2>
+                    
+                    <!-- 결과 이미지와 이니셜, 유형명을 표시합니다 -->
+                    <div class="text-7xl mb-4">${resultData.image}</div>
+                    <p class="text-6xl font-extrabold text-indigo-600 mb-2">${initialism}</p>
+                    <h3 class="text-3xl font-extrabold text-gray-900 mb-4">${resultData.title}</h3>
+                    <p class="text-gray-700 mb-8 leading-relaxed">${resultData.description}</p>
+                    
+                    <!-- 항목별 스펙트럼을 표시합니다 -->
+                    <div class="space-y-6 text-sm mb-8">
+                        <div>
+                            <div class="flex justify-between font-bold text-gray-700 mb-2">
+                                <span>계획성</span>
+                                <span>유연성</span>
+                            </div>
+                            <div class="spectrum-bar-outer relative">
+                                <div class="spectrum-bar-inner"></div>
+                                <div class="spectrum-bar-marker" style="left: ${planningPos}%;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between font-bold text-gray-700 mb-2">
+                                <span>관계성</span>
+                                <span>내면성</span>
+                            </div>
+                            <div class="spectrum-bar-outer relative">
+                                <div class="spectrum-bar-inner"></div>
+                                <div class="spectrum-bar-marker" style="left: ${relationalPos}%;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between font-bold text-gray-700 mb-2">
+                                <span>실천성</span>
+                                <span>묵상성</span>
+                            </div>
+                            <div class="spectrum-bar-outer relative">
+                                <div class="spectrum-bar-inner"></div>
+                                <div class="spectrum-bar-marker" style="left: ${actionPos}%;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between font-bold text-gray-700 mb-2">
+                                <span>전통성</span>
+                                <span>진취성</span>
+                            </div>
+                            <div class="spectrum-bar-outer relative">
+                                <div class="spectrum-bar-inner"></div>
+                                <div class="spectrum-bar-marker" style="left: ${traditionalPos}%;"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 새로운 섹션: 유형 특징 및 조언 -->
+                    <div class="text-left mt-8">
+                        <h4 class="text-xl font-bold text-gray-800 mb-2">유형 특징</h4>
+                        <div class="mb-4">
+                            <h5 class="text-lg font-semibold text-gray-700 mb-1">장점 💪</h5>
+                            <ul class="list-disc list-inside text-gray-600 text-sm leading-relaxed">
+                                ${resultData.strengths.map(s => `<li>${s}</li>`).join('')}
+                            </ul>
+                        </div>
+                        <div class="mb-4">
+                            <h5 class="text-lg font-semibold text-gray-700 mb-1">단점 🚧</h5>
+                            <ul class="list-disc list-inside text-gray-600 text-sm leading-relaxed">
+                                ${resultData.weaknesses.map(w => `<li>${w}</li>`).join('')}
+                            </ul>
+                        </div>
+                        <div class="mb-4">
+                            <h5 class="text-lg font-semibold text-gray-700 mb-1">발전 가능성 🌱</h5>
+                            <p class="text-gray-600 text-sm leading-relaxed">
+                                ${resultData.growth}
+                            </p>
+                        </div>
+                        <div>
+                            <h5 class="text-lg font-semibold text-gray-700 mb-1">조언 🙏</h5>
+                            <ul class="list-disc list-inside text-gray-600 text-sm leading-relaxed">
+                                ${resultData.advice.map(a => `<li>${a}</li>`).join('')}
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 추천 유형 -->
+                    <div class="text-left mt-8">
+                        <h4 class="text-xl font-bold text-gray-800 mb-2">👍 잘 맞는 유형</h4>
+                        <p class="text-indigo-600 font-bold mb-1">
+                            ${resultData.compatibleType}
+                        </p>
+                        <p class="text-gray-700 text-sm leading-relaxed">
+                            ${resultData.compatibleDescription}
+                        </p>
+                    </div>
+
+                    <!-- 주의할 유형 -->
+                    <div class="text-left mt-6">
+                        <h4 class="text-xl font-bold text-gray-800 mb-2">⚠️ 주의할 유형</h4>
+                        <p class="text-red-500 font-bold mb-1">
+                            ${resultData.incompatibleType}
+                        </p>
+                        <p class="text-gray-700 text-sm leading-relaxed">
+                            ${resultData.incompatibleDescription}
+                        </p>
+                    </div>
+                    
+                    <button id="saveImageButton" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition duration-300 transform hover:scale-105 mt-8">
+                        결과 이미지로 저장하기
+                    </button>
+                    <button id="restartButton" class="w-full bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-3 px-4 rounded-xl transition duration-300 transform hover:scale-105 mt-4">
+                        다시 테스트하기
+                    </button>
+                </div>
+            `;
+            // 다시 시작 버튼에 클릭 이벤트 리스너를 추가합니다.
+            document.getElementById('restartButton').addEventListener('click', renderStartScreen);
+            // 결과 저장 버튼에 클릭 이벤트 리스너를 추가합니다.
+            document.getElementById('saveImageButton').addEventListener('click', saveResultAsImage);
+        }
+
+        // 결과 화면을 이미지로 저장하는 함수입니다.
+        function saveResultAsImage() {
+            const resultCard = document.getElementById('result-card');
+            
+            // html2canvas 라이브러리를 사용하여 result-card 요소를 캡처합니다.
+            html2canvas(resultCard, {
+                scale: 2 // 이미지 해상도를 높입니다.
+            }).then(canvas => {
+                // 캡처된 이미지를 데이터 URL로 변환합니다.
+                const image = canvas.toDataURL('image/png');
+                
+                // 임시 링크를 만들고 클릭하여 이미지를 다운로드합니다.
+                const link = document.createElement('a');
+                link.href = image;
+                link.download = '영혼_성향_테스트_결과.png';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            });
+        }
+
+        // 앱이 로드되면 시작 화면을 먼저 렌더링합니다.
+        document.addEventListener('DOMContentLoaded', renderStartScreen);
+    </script>
+</body>
+</html>
+�
