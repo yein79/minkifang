@@ -8,20 +8,23 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 결과 화면을 이미지로 저장하기 위한 html2canvas 라이브러리를 추가합니다. -->
     <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         /* 사용자 정의 폰트와 배경색을 설정합니다 */
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #e5e7eb; /* 은은한 회색 배경으로 변경 */
+            background-color: #f3f4f6; /* 더 밝은 회색 배경으로 변경 */
         }
         /* 앱 화면 전환 시 부드러운 효과를 위해 트랜지션 추가 */
         .fade-out {
             opacity: 0;
-            transition: opacity 0.5s ease-in-out;
+            transition: opacity 0.3s ease-in-out;
         }
         .fade-in {
             opacity: 1;
-            transition: opacity 0.5s ease-in-out;
+            transition: opacity 0.3s ease-in-out;
         }
         .app-container {
             min-height: 100vh;
@@ -33,8 +36,8 @@
             position: relative;
         }
         .spectrum-bar-marker {
-            width: 20px;
-            height: 20px;
+            width: 24px;
+            height: 24px;
             border-radius: 9999px;
             background-color: #fff;
             border: 4px solid #4f46e5;
@@ -43,6 +46,7 @@
             transform: translate(-50%, -50%);
             transition: left 0.5s ease-in-out;
             z-index: 10;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
         }
         .spectrum-bar-inner {
             height: 100%;
@@ -51,7 +55,7 @@
             top: 0;
             left: 0;
             right: 0;
-            background-image: linear-gradient(to right, #6366f1, #a855f7);
+            background-image: linear-gradient(to right, #818cf8, #c084fc);
             z-index: 5;
         }
         .progress-bar-outer {
@@ -59,6 +63,7 @@
             height: 8px;
             background-color: #e5e7eb;
             border-radius: 9999px;
+            overflow: hidden;
         }
         .progress-bar-inner {
             height: 100%;
@@ -68,7 +73,7 @@
         }
     </style>
 </head>
-<body class="bg-e5e7eb">
+<body class="bg-f3f4f6">
     <div id="app" class="flex flex-col items-center justify-center p-4 app-container">
         <!-- 앱의 모든 콘텐츠가 여기에 동적으로 로드됩니다. -->
     </div>
@@ -289,6 +294,7 @@
         ];
 
         let currentQuestionIndex = 0; // 현재 질문의 인덱스를 추적하는 변수
+        let answerHistory = []; // 답변 기록을 저장하여 뒤로 가기 기능을 구현합니다.
         // 4개 항목별 점수를 저장하는 객체
         let axisScores = {
             planning: 0,
@@ -301,8 +307,8 @@
         // 결과 유형을 정의하는 객체
         const results = {
             'planning-relational-action-traditional': { 
-                title: '조화로운 전통주의자', description: '체계적인 계획을 세우고 사람들과의 관계를 중요시하며, 전통적인 신앙 방식을 통해 실천을 추구하는 유형입니다.', image: '🤝📝',
-                compatibleType: '역동적인 개척자 (PRPJ)', compatibleDescription: '계획성과 관계성을 공유하지만, 당신의 전통성을 보완하는 개척 정신이 있어 함께 발전적인 신앙생활을 할 수 있습니다.',
+                title: '조화로운 전통주의자', description: '체계적인 계획을 세우고 사람들과의 관계를 중요시하며, 전통적인 신앙 방식을 통해 실천을 추구하는 유형입니다.', image: '🤝�',
+                compatibleType: '역동적인 개척자 (PRAP)', compatibleDescription: '계획성과 관계성을 공유하지만, 당신의 전통성을 보완하는 개척 정신이 있어 함께 발전적인 신앙생활을 할 수 있습니다.',
                 incompatibleType: '몽상하는 자유인 (FICP)', incompatibleDescription: '유연하고 내면 중심적인 성향이 당신의 계획적이고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 즉흥성을 존중하고, 자신의 계획을 유연하게 조정하려는 노력이 필요합니다.',
                 strengths: ['체계적인 신앙생활', '안정적인 공동체 관계', '맡은 일에 대한 책임감'],
                 weaknesses: ['갑작스러운 변화에 대한 저항', '새로운 시도를 두려워하는 경향'],
@@ -311,7 +317,7 @@
             },
             'planning-relational-action-pioneering': { 
                 title: '역동적인 개척자', description: '계획성과 관계성을 바탕으로 새로운 것을 시도하고, 행동으로 믿음을 증명하려는 유형입니다.', image: '🚀🤝',
-                compatibleType: '지혜로운 혁신가 (PRCJ)', compatibleDescription: '계획성과 관계성을 공유하지만, 당신의 행동을 보완하는 깊은 묵상 성향이 있어 균형 잡힌 신앙생활을 할 수 있습니다.',
+                compatibleType: '지혜로운 혁신가 (PRCP)', compatibleDescription: '계획성과 관계성을 공유하지만, 당신의 행동을 보완하는 깊은 묵상 성향이 있어 균형 잡힌 신앙생활을 할 수 있습니다.',
                 incompatibleType: '고요한 봉사자 (FIAT)', incompatibleDescription: '당신의 진취적인 성향이 상대방의 전통적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 함께 나아가는 속도를 조절하는 지혜가 필요합니다.',
                 strengths: ['강력한 추진력', '새로운 사역에 대한 도전 정신', '다양한 사람을 이끄는 리더십'],
                 weaknesses: ['계획에 집착하여 유연성을 잃을 수 있음', '결과에 대한 압박감에 쉽게 지침'],
@@ -330,7 +336,7 @@
             'planning-relational-contemplative-pioneering': { 
                 title: '지혜로운 혁신가', description: '체계적인 사고와 관계를 통해 새로운 통찰을 얻고, 묵상을 통해 미래를 설계하는 유형입니다.', image: '🧠💡',
                 compatibleType: '따뜻한 감성주의자 (FRCT)', compatibleDescription: '관계성과 묵상 성향을 공유하며, 당신의 계획적인 성향을 보완하는 유연성이 있어 서로에게 영감을 줄 수 있습니다.',
-                incompatibleType: '단호한 선구자 (PIAJ)', incompatibleDescription: '계획성과 진취성을 공유하지만, 당신의 관계 지향적 성향과 달리 내면 중심적이어서 소통에 어려움을 겪을 수 있습니다. 꾸준한 대화와 상대방의 내면을 이해하려는 노력이 필요합니다.',
+                incompatibleType: '단호한 선구자 (PIAP)', incompatibleDescription: '계획성과 진취성을 공유하지만, 당신의 관계 지향적 성향과 달리 내면 중심적이어서 소통에 어려움을 겪을 수 있습니다. 꾸준한 대화와 상대방의 내면을 이해하려는 노력이 필요합니다.',
                 strengths: ['미래를 보는 통찰력', '문제 해결 능력', '창의적인 아이디어 제시'],
                 weaknesses: ['이상과 현실의 괴리로 인한 좌절감', '성급하게 결과를 기대하는 경향'],
                 growth: '당신의 아이디어를 현실로 만들기 위한 인내와 실천력을 기르세요. 혼자만의 고민을 넘어 공동체와 함께 나누며 구체화하는 연습이 필요합니다.',
@@ -347,7 +353,7 @@
             },
             'planning-internal-action-pioneering': { 
                 title: '단호한 선구자', description: '계획적이고 내면이 강하며, 개인의 힘으로 새로운 길을 개척하는 데 탁월한 유형입니다.', image: '🧭💪',
-                compatibleType: '몽상하는 자유인 (FICJ)', compatibleDescription: '내면적 성향과 진취성을 공유하며, 당신의 계획적 성향을 보완하는 유연성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
+                compatibleType: '몽상하는 자유인 (FICP)', compatibleDescription: '내면적 성향과 진취성을 공유하며, 당신의 계획적 성향을 보완하는 유연성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
                 incompatibleType: '조화로운 전통주의자 (PRAT)', incompatibleDescription: '당신의 진취적인 성향이 상대방의 전통적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 새로운 것을 시도할 때 공동체의 동의를 구하는 노력이 필요합니다.',
                 strengths: ['탁월한 리더십', '어려움을 극복하는 강한 의지', '새로운 길을 개척하는 용기'],
                 weaknesses: ['독단적인 의사결정', '타인의 감정에 무감각한 경향'],
@@ -355,7 +361,7 @@
                 advice: ['중요한 결정을 내릴 때, 혼자만의 기도 시간을 넘어 공동체의 지혜를 구해보세요.', '다른 사람의 감정을 이해하기 위해 소그룹 리더와 상담하거나, 상대방의 입장에서 생각하는 연습을 해보세요.', '당신의 비전을 공동체와 공유하고, 함께하는 즐거움을 경험해보세요.']
             },
             'planning-internal-contemplative-traditional': { 
-                title: '내면의 성찰가', description: '계획적인 사고와 깊은 내면 세계를 통해, 전통적인 신앙의 의미를 탐구하는 유형입니다.', image: '�🧐',
+                title: '내면의 성찰가', description: '계획적인 사고와 깊은 내면 세계를 통해, 전통적인 신앙의 의미를 탐구하는 유형입니다.', image: '📚🧐',
                 compatibleType: '고요한 봉사자 (FIAT)', compatibleDescription: '내면성과 전통성을 공유하며, 당신의 묵상적인 성향을 보완하는 실천적인 성향이 있어 함께 섬김의 기쁨을 누릴 수 있습니다.',
                 incompatibleType: '열정적인 혁신가 (FRAP)', incompatibleDescription: '상대방의 관계 중심적인 혁신 성향이 당신의 내면적 성찰 성향과 충돌할 수 있습니다. 상대방의 열정을 이해하고, 공동체 활동에 적극적으로 참여하려는 노력이 필요합니다.',
                 strengths: ['깊이 있는 영성', '말씀을 묵상하는 탁월한 능력', '자신을 돌아보는 성찰적인 태도'],
@@ -375,7 +381,7 @@
             
             'flexibility-relational-action-traditional': { 
                 title: '친화적인 행동파', description: '유연하고 사람들과의 관계를 중요시하며, 전통적인 틀 안에서 활발하게 봉사하는 유형입니다.', image: '🕊️🤝',
-                compatibleType: '사색하는 탐험가 (PIAT)', compatibleDescription: '유연성과 관계성을 공유하며, 당신의 행동을 보완하는 깊은 묵상 성향이 있어 서로에게 영감을 줄 수 있습니다.',
+                compatibleType: '사색하는 탐험가 (PICP)', compatibleDescription: '유연성과 관계성을 공유하며, 당신의 행동을 보완하는 깊은 묵상 성향이 있어 서로에게 영감을 줄 수 있습니다.',
                 incompatibleType: '내면의 성찰가 (PICT)', incompatibleDescription: '계획적이고 내면 중심적인 성향이 당신의 유연하고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 조용한 시간을 존중하고, 자신의 감정 표현을 절제하는 노력이 필요합니다.',
                 strengths: ['뛰어난 친화력', '활발한 봉사', '공동체 분위기를 밝게 만드는 능력'],
                 weaknesses: ['자신의 감정을 숨기는 경향', '깊이 있는 묵상에 어려움을 느낌'],
@@ -384,7 +390,7 @@
             },
             'flexibility-relational-action-pioneering': { 
                 title: '열정적인 혁신가', description: '유연한 태도와 뛰어난 관계성을 바탕으로, 새로운 변화를 주도하고 행동으로 보여주는 유형입니다.', image: '🔥🌱',
-                compatibleType: '지혜로운 혁신가 (PRCJ)', compatibleDescription: '관계성과 진취성을 공유하며, 당신의 행동을 보완하는 묵상적인 성향이 있어 공동체 안에서 균형을 이룰 수 있습니다.',
+                compatibleType: '지혜로운 혁신가 (PRCP)', compatibleDescription: '관계성과 진취성을 공유하며, 당신의 행동을 보완하는 묵상적인 성향이 있어 공동체 안에서 균형을 이룰 수 있습니다.',
                 incompatibleType: '내면의 성찰가 (PICT)', incompatibleDescription: '상대방의 계획적이고 내면 중심적인 성향이 당신의 즉흥적이고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 방식을 존중하고, 공동체 안에서 함께 성장할 수 있는 방법을 찾는 노력이 필요합니다.',
                 strengths: ['변화를 두려워하지 않는 용기', '뛰어난 실행력', '새로운 공동체 문화를 만드는 능력'],
                 weaknesses: ['계획성 부족으로 인한 비효율성', '쉽게 싫증을 느끼는 경향'],
@@ -393,7 +399,7 @@
             },
             'flexibility-relational-contemplative-traditional': { 
                 title: '따뜻한 감성주의자', description: '유연하고 관계 중심적이며, 묵상과 전통 속에서 마음의 평화를 찾는 유형입니다.', image: '💖🕯️',
-                compatibleType: '지혜로운 혁신가 (PRCJ)', compatibleDescription: '관계성과 묵상 성향을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
+                compatibleType: '지혜로운 혁신가 (PRCP)', compatibleDescription: '관계성과 묵상 성향을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
                 incompatibleType: '견고한 실천가 (PIAT)', incompatibleDescription: '계획적이고 내면 중심적인 성향이 당신의 유연하고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 방식을 존중하고, 자신의 생각을 논리보다 공감으로 전달하려는 노력이 필요합니다.',
                 strengths: ['뛰어난 공감 능력', '섬세한 감성', '따뜻한 공동체 분위기 형성'],
                 weaknesses: ['갈등 회피 경향', '결단력 부족'],
@@ -402,7 +408,7 @@
             },
             'flexibility-relational-contemplative-pioneering': { 
                 title: '자유로운 사색가', description: '자유로운 사고와 관계를 통해 새로운 것을 탐색하고, 깊은 묵상으로 영감을 얻는 유형입니다.', image: '🌌🎨',
-                compatibleType: '단호한 선구자 (PIAJ)', compatibleDescription: '내면성과 진취성을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
+                compatibleType: '단호한 선구자 (PIAP)', compatibleDescription: '내면성과 진취성을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
                 incompatibleType: '견고한 실천가 (PIAT)', incompatibleDescription: '계획적이고 내면 중심적인 성향이 당신의 유연하고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 새로운 것을 시도할 때 공동체의 동의를 구하는 노력이 필요합니다.',
                 strengths: ['창의적인 통찰', '탁월한 영감', '다양한 사람과 교제하는 능력'],
                 weaknesses: ['비현실적인 생각에만 머무르는 경향', '실행력 부족'],
@@ -421,7 +427,7 @@
             'flexibility-internal-action-pioneering': { 
                 title: '자발적인 개척자', description: '유연하고 내면적인 성향을 바탕으로, 스스로에게 동기를 부여하여 새로운 길을 만들어가는 유형입니다.', image: '🧗‍♂️🌟',
                 compatibleType: '사색하는 조율자 (PRCT)', compatibleDescription: '유연성과 진취성을 공유하며, 당신의 내면적 성향을 보완하는 관계 지향적 성향이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
-                incompatibleType: '사색하는 탐험가 (PIAT)', incompatibleDescription: '상대방의 계획적이고 내면 중심적인 성향이 당신의 즉흥적이고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 새로운 것을 시도할 때 공동체의 동의를 구하는 노력이 필요합니다.',
+                incompatibleType: '사색하는 탐험가 (PICP)', incompatibleDescription: '상대방의 계획적이고 내면 중심적인 성향이 당신의 즉흥적이고 관계 지향적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 새로운 것을 시도할 때 공동체의 동의를 구하는 노력이 필요합니다.',
                 strengths: ['도전 정신', '자율적인 신앙생활', '어려움을 극복하는 강한 의지'],
                 weaknesses: ['독단적인 의사결정', '공동체와 조화롭지 못함'],
                 growth: '당신의 강한 의지가 공동체와 함께할 때 더 큰 빛을 발할 수 있습니다. 혼자만의 신앙생활을 넘어, 함께하는 즐거움을 경험해야 합니다.',
@@ -438,7 +444,7 @@
             },
             'flexibility-internal-contemplative-pioneering': { 
                 title: '몽상하는 자유인', description: '유연하고 내면 중심적이며, 묵상과 상상을 통해 새로운 가능성을 끊임없이 탐색하는 유형입니다.', image: '💭🎈',
-                compatibleType: '단호한 선구자 (PIAJ)', compatibleDescription: '내면성과 진취성을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
+                compatibleType: '단호한 선구자 (PIAP)', compatibleDescription: '내면성과 진취성을 공유하며, 당신의 유연성을 보완하는 계획성이 있어 함께 새로운 비전을 만들어갈 수 있습니다.',
                 incompatibleType: '조화로운 전통주의자 (PRAT)', incompatibleDescription: '상대방의 계획적이고 관계 지향적인 성향이 당신의 즉흥적이고 내면 중심적인 성향과 충돌할 수 있습니다. 상대방의 안정성을 존중하고, 공동체 활동에 적극적으로 참여하려는 노력이 필요합니다.',
                 strengths: ['무한한 상상력', '창의적인 아이디어', '새로운 가능성을 탐색하는 능력'],
                 weaknesses: ['실행력 부족', '비현실적인 생각에만 머무르는 경향'],
@@ -468,12 +474,16 @@
                     <h1 class="text-4xl font-extrabold text-gray-900 mb-4">영혼 성향 테스트</h1>
                     <!-- 앱에 대한 설명 문구 -->
                     <p class="text-gray-600 mb-8 leading-relaxed">
-                        안녕하세요! 당신의 신앙 여정은 어떤 모습인가요? <br>
-                        이 테스트는 **4개의 핵심 항목**과 그에 따른 **2개의 분류**를 통해 당신의 신앙 유형을 탐색하도록 돕는 검사입니다.
-                        질문에 솔직하게 답하고, 당신 안에 숨겨진 영혼의 성향을 발견해 보세요.
+                        혹시, 당신의 신앙은 지금 어디쯤에 서 있나요? <br> 
+                        때로는 뜨겁게 타오르다가도, 때로는 한없이 차가워지는 마음의 갈피를 잡지 못해 힘겨울 때가 있지 않으신가요?
+                        <br><br>
+                        이 테스트는 단순히 당신을 규정하는 잣대가 아닙니다. 
+                        오히려 당신의 영혼이 지닌 고유한 빛깔과 결을 섬세하게 들여다보는 <strong>거울</strong>과 같습니다.
+                        <br><br>
+                        잠시 멈춰 서서 당신의 신앙 여정을 돌아보고, 우리가 외면하고 <strong>회개해야 할 모습</strong>과 하나님이 기뻐하시는 모습의 실마리를 함께 찾아보세요.
                     </p>
                     <button id="startButton" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl transition duration-300 transform hover:scale-105">
-                        테스트 시작하기
+                        내 영혼의 거울 들여다보기
                     </button>
                 </div>
             `;
@@ -483,6 +493,7 @@
         // 테스트를 시작하고 첫 번째 질문 화면을 렌더링하는 함수입니다.
         function startTest() {
             currentQuestionIndex = 0;
+            answerHistory = [];
             axisScores = { planning: 0, relational: 0, action: 0, traditional: 0 };
             renderQuestion();
         }
@@ -495,50 +506,86 @@
             }
 
             const currentQuestion = questions[currentQuestionIndex];
-            const progressPercentage = ((currentQuestionIndex + 1) / questions.length) * 100;
+            const progressPercentage = ((currentQuestionIndex) / questions.length) * 100;
             
             app.innerHTML = `
-                <div class="bg-white p-8 rounded-2xl shadow-xl max-w-sm w-full text-center fade-in">
+                <div class="bg-white p-6 md:p-8 rounded-2xl shadow-xl max-w-lg w-full fade-in">
+                    <!-- 헤더: 뒤로가기 버튼과 진행 상태 -->
+                    <div class="flex items-center justify-between mb-6">
+                        ${currentQuestionIndex > 0 ? `
+                            <button id="backButton" class="text-gray-400 hover:text-gray-600 p-2 rounded-full transition duration-300">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </button>
+                        ` : '<div class="w-10 h-10"></div>' /* 뒤로가기 버튼과 공간을 맞추기 위한 빈 div */ }
+                        <div class="text-gray-500 text-sm font-medium">${currentQuestionIndex + 1} / ${questions.length}</div>
+                    </div>
+
                     <!-- 진행 상태 표시줄 -->
-                    <div class="mb-6">
-                        <p class="text-gray-500 text-sm mb-2">${currentQuestionIndex + 1} / ${questions.length}</p>
+                    <div class="mb-8">
                         <div class="progress-bar-outer">
                             <div class="progress-bar-inner" style="width: ${progressPercentage}%;"></div>
                         </div>
                     </div>
 
-                    <h2 class="text-2xl font-bold text-gray-900 mb-6">${currentQuestion.question}</h2>
+                    <h2 class="text-2xl md:text-3xl font-bold text-gray-800 mb-8 text-center">${currentQuestion.question}</h2>
                     
                     <div class="space-y-4">
-                        ${currentQuestion.answers.map((answer) => `
-                            <button class="answerButton w-full text-left bg-gray-100 hover:bg-indigo-100 text-gray-800 py-3 px-4 rounded-xl transition duration-300 transform hover:-translate-y-1 hover:shadow-md"
+                        ${currentQuestion.answers.map((answer, index) => `
+                            <button class="answerButton w-full text-left bg-white border-2 border-gray-200 hover:border-indigo-500 hover:bg-indigo-50 text-gray-800 p-4 rounded-xl transition-all duration-300 transform hover:shadow-md flex items-center space-x-4"
                                     data-axis="${currentQuestion.axis}"
                                     data-score="${answer.score}">
-                                ${answer.text}
+                                <span class="flex-shrink-0 w-6 h-6 border-2 border-gray-300 rounded-full flex items-center justify-center font-bold text-gray-400">${index + 1}</span>
+                                <span class="flex-grow">${answer.text}</span>
                             </button>
                         `).join('')}
                     </div>
                 </div>
             `;
 
+            if (currentQuestionIndex > 0) {
+                document.getElementById('backButton').addEventListener('click', handleBackClick);
+            }
+
             document.querySelectorAll('.answerButton').forEach(button => {
                 button.addEventListener('click', handleAnswerClick);
             });
         }
+        
+        // 뒤로 가기 버튼 클릭을 처리하는 함수입니다.
+        function handleBackClick() {
+            if (answerHistory.length === 0) return; // 뒤로 갈 기록이 없으면 함수 종료
+
+            const lastAnswer = answerHistory.pop(); // 마지막 답변 기록을 가져옴
+            axisScores[lastAnswer.axis] -= lastAnswer.score; // 이전 점수를 다시 빼줌
+            currentQuestionIndex--; // 질문 인덱스를 하나 줄임
+
+            app.querySelector('div').classList.remove('fade-in');
+            app.querySelector('div').classList.add('fade-out');
+
+            setTimeout(() => {
+                renderQuestion(); // 이전 질문을 다시 렌더링
+            }, 300);
+        }
 
         // 답변 버튼 클릭을 처리하는 함수입니다.
         function handleAnswerClick(event) {
-            const selectedAxis = event.target.dataset.axis;
-            const selectedScore = parseInt(event.target.dataset.score);
+            const selectedButton = event.currentTarget;
+            const selectedAxis = selectedButton.dataset.axis;
+            const selectedScore = parseInt(selectedButton.dataset.score);
             
+            // 답변 기록 저장
+            answerHistory.push({ axis: selectedAxis, score: selectedScore });
             axisScores[selectedAxis] += selectedScore;
 
+            app.querySelector('div').classList.remove('fade-in');
             app.querySelector('div').classList.add('fade-out');
             
             setTimeout(() => {
                 currentQuestionIndex++;
                 renderQuestion();
-            }, 500);
+            }, 300);
         }
 
         // 결과 화면을 렌더링하는 함수입니다.
@@ -561,7 +608,7 @@
             const traditionalPos = (axisScores.traditional + 5) / 10 * 100;
 
             app.innerHTML = `
-                <div id="result-card" class="bg-white p-8 rounded-2xl shadow-xl max-w-sm w-full text-center fade-in">
+                <div id="result-card" class="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full text-center fade-in">
                     <h2 class="text-2xl font-bold text-gray-900 mb-4">테스트 결과</h2>
                     
                     <!-- 결과 이미지와 이니셜, 유형명을 표시합니다 -->
@@ -577,7 +624,7 @@
                                 <span>계획성</span>
                                 <span>유연성</span>
                             </div>
-                            <div class="spectrum-bar-outer relative">
+                            <div class="spectrum-bar-outer">
                                 <div class="spectrum-bar-inner"></div>
                                 <div class="spectrum-bar-marker" style="left: ${planningPos}%;"></div>
                             </div>
@@ -587,7 +634,7 @@
                                 <span>관계성</span>
                                 <span>내면성</span>
                             </div>
-                            <div class="spectrum-bar-outer relative">
+                            <div class="spectrum-bar-outer">
                                 <div class="spectrum-bar-inner"></div>
                                 <div class="spectrum-bar-marker" style="left: ${relationalPos}%;"></div>
                             </div>
@@ -597,7 +644,7 @@
                                 <span>실천성</span>
                                 <span>묵상성</span>
                             </div>
-                            <div class="spectrum-bar-outer relative">
+                            <div class="spectrum-bar-outer">
                                 <div class="spectrum-bar-inner"></div>
                                 <div class="spectrum-bar-marker" style="left: ${actionPos}%;"></div>
                             </div>
@@ -607,7 +654,7 @@
                                 <span>전통성</span>
                                 <span>진취성</span>
                             </div>
-                            <div class="spectrum-bar-outer relative">
+                            <div class="spectrum-bar-outer">
                                 <div class="spectrum-bar-inner"></div>
                                 <div class="spectrum-bar-marker" style="left: ${traditionalPos}%;"></div>
                             </div>
@@ -615,8 +662,8 @@
                     </div>
 
                     <!-- 새로운 섹션: 유형 특징 및 조언 -->
-                    <div class="text-left mt-8">
-                        <h4 class="text-xl font-bold text-gray-800 mb-2">유형 특징</h4>
+                    <div class="text-left mt-8 bg-gray-50 p-6 rounded-lg">
+                        <h4 class="text-xl font-bold text-gray-800 mb-4">유형 특징 및 성장 가이드</h4>
                         <div class="mb-4">
                             <h5 class="text-lg font-semibold text-gray-700 mb-1">장점 💪</h5>
                             <ul class="list-disc list-inside text-gray-600 text-sm leading-relaxed">
@@ -624,19 +671,19 @@
                             </ul>
                         </div>
                         <div class="mb-4">
-                            <h5 class="text-lg font-semibold text-gray-700 mb-1">단점 🚧</h5>
+                            <h5 class="text-lg font-semibold text-gray-700 mb-1">약점과 회개의 지점 🚧</h5>
                             <ul class="list-disc list-inside text-gray-600 text-sm leading-relaxed">
                                 ${resultData.weaknesses.map(w => `<li>${w}</li>`).join('')}
                             </ul>
                         </div>
                         <div class="mb-4">
-                            <h5 class="text-lg font-semibold text-gray-700 mb-1">발전 가능성 🌱</h5>
+                            <h5 class="text-lg font-semibold text-gray-700 mb-1">성장과 회복을 위한 제안 🌱</h5>
                             <p class="text-gray-600 text-sm leading-relaxed">
                                 ${resultData.growth}
                             </p>
                         </div>
                         <div>
-                            <h5 class="text-lg font-semibold text-gray-700 mb-1">조언 🙏</h5>
+                            <h5 class="text-lg font-semibold text-gray-700 mb-1">구체적인 실천 조언 🙏</h5>
                             <ul class="list-disc list-inside text-gray-600 text-sm leading-relaxed">
                                 ${resultData.advice.map(a => `<li>${a}</li>`).join('')}
                             </ul>
@@ -645,7 +692,7 @@
 
                     <!-- 추천 유형 -->
                     <div class="text-left mt-8">
-                        <h4 class="text-xl font-bold text-gray-800 mb-2">👍 잘 맞는 유형</h4>
+                        <h4 class="text-xl font-bold text-gray-800 mb-2">👍 함께 성장할 유형</h4>
                         <p class="text-indigo-600 font-bold mb-1">
                             ${resultData.compatibleType}
                         </p>
@@ -656,7 +703,7 @@
 
                     <!-- 주의할 유형 -->
                     <div class="text-left mt-6">
-                        <h4 class="text-xl font-bold text-gray-800 mb-2">⚠️ 주의할 유형</h4>
+                        <h4 class="text-xl font-bold text-gray-800 mb-2">⚠️ 서로 돌아보아야 할 유형</h4>
                         <p class="text-red-500 font-bold mb-1">
                             ${resultData.incompatibleType}
                         </p>
@@ -685,7 +732,8 @@
             
             // html2canvas 라이브러리를 사용하여 result-card 요소를 캡처합니다.
             html2canvas(resultCard, {
-                scale: 2 // 이미지 해상도를 높입니다.
+                scale: 2, // 이미지 해상도를 높입니다.
+                backgroundColor: '#ffffff' // 배경색을 흰색으로 지정하여 투명 배경 문제를 해결합니다.
             }).then(canvas => {
                 // 캡처된 이미지를 데이터 URL로 변환합니다.
                 const image = canvas.toDataURL('image/png');
